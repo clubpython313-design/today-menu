@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>오늘 뭐 먹지?</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', 'Apple SD Gothic Neo', sans-serif; }
+
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes bounce-food {
+      0%, 100% { transform: translateY(0) rotate(-3deg); }
+      50%       { transform: translateY(-12px) rotate(3deg); }
+    }
+    @keyframes shimmer {
+      0%   { background-position: -400px 0; }
+      100% { background-position: 400px 0; }
+    }
+
+    .animate-in {
+      animation: fadeInUp 0.4s ease-out forwards;
+    }
+    .food-emoji {
+      animation: bounce-food 1.6s ease-in-out infinite;
+      display: inline-block;
+    }
+    .skeleton {
+      background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+      background-size: 400px 100%;
+      animation: shimmer 1.2s infinite;
+      border-radius: 12px;
+    }
+    .card-glow {
+      box-shadow: 0 20px 60px -10px rgba(124, 58, 237, 0.25);
+    }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-violet-50 via-white to-orange-50">
+
+  <div class="max-w-md mx-auto px-4 py-10">
+
+    <!-- 헤더 -->
+    <div class="text-center mb-8">
+      <p class="text-4xl mb-2">🍽️</p>
+      <h1 class="text-4xl font-black text-gray-900 tracking-tight">오늘 뭐 먹지?</h1>
+      <p class="text-gray-400 mt-2 text-sm leading-relaxed">고민 끝. 버튼 하나로 오늘 메뉴 결정!</p>
+    </div>
+
+    <!-- 필터 태그 -->
+    <div class="flex flex-wrap gap-2 justify-center mb-6" id="filterArea">
+      <button onclick="setFilter('all')"   data-filter="all"   class="filter-btn tag bg-violet-600 text-white">✨ 전체</button>
+      <button onclick="setFilter('rice')"  data-filter="rice"  class="filter-btn tag bg-white border border-gray-200 text-gray-600">🍚 밥/국</button>
+      <button onclick="setFilter('noodle')"data-filter="noodle"class="filter-btn tag bg-white border border-gray-200 text-gray-600">🍜 면류</button>
+      <button onclick="setFilter('grill')" data-filter="grill" class="filter-btn tag bg-white border border-gray-200 text-gray-600">🔥 구이</button>
+      <button onclick="setFilter('quick')" data-filter="quick" class="filter-btn tag bg-white border border-gray-200 text-gray-600">⚡ 간단</button>
+    </div>
+
+    <!-- 결과 카드 (초기: 빈 상태) -->
+    <div id="emptyState" class="bg-white rounded-3xl shadow-lg p-10 text-center mb-6">
+      <p class="text-6xl mb-4">🤔</p>
+      <p class="text-gray-700 font-bold text-lg">아직 메뉴를 못 골랐어요</p>
+      <p class="text-gray-400 text-sm mt-1">아래 버튼을 눌러 오늘의 메뉴를 뽑아보세요!</p>
+    </div>
+
+    <!-- 스켈레톤 (로딩) -->
+    <div id="skeleton" class="hidden bg-white rounded-3xl shadow-lg p-6 mb-6">
+      <div class="skeleton h-8 w-1/3 mb-4"></div>
+      <div class="skeleton h-20 w-full mb-4"></div>
+      <div class="skeleton h-5 w-2/3 mb-2"></div>
+      <div class="skeleton h-5 w-1/2"></div>
+    </div>
+
+    <!-- 결과 카드 -->
+    <div id="resultCard" class="hidden bg-white rounded-3xl card-glow p-6 mb-6">
+      <div class="flex items-start justify-between mb-4">
+        <div>
+          <span class="text-xs font-bold text-violet-500 uppercase tracking-widest">오늘의 메뉴</span>
+          <h2 id="foodName" class="text-3xl font-black text-gray-900 mt-1"></h2>
+        </div>
+        <span id="foodEmoji" class="food-emoji text-5xl"></span>
+      </div>
+
+      <!-- 태그 뱃지 -->
+      <div id="foodTags" class="flex flex-wrap gap-2 mb-4"></div>
+
+      <!-- 설명 -->
+      <p id="foodDesc" class="text-gray-500 text-sm leading-relaxed mb-5"></p>
+
+      <!-- 정보 그리드 -->
+      <div class="grid grid-cols-3 gap-3 mb-5">
+        <div class="bg-violet-50 rounded-2xl p-3 text-center">
+          <p class="text-xs text-gray-400 mb-1">예상 가격</p>
+          <p id="foodPrice" class="text-sm font-black text-violet-700"></p>
+        </div>
+        <div class="bg-orange-50 rounded-2xl p-3 text-center">
+          <p class="text-xs text-gray-400 mb-1">칼로리</p>
+          <p id="foodCal" class="text-sm font-black text-orange-600"></p>
+        </div>
+        <div class="bg-green-50 rounded-2xl p-3 text-center">
+          <p class="text-xs text-gray-400 mb-1">준비 시간</p>
+          <p id="foodTime" class="text-sm font-black text-green-600"></p>
+        </div>
+      </div>
+
+      <!-- 공유 버튼 -->
+      <button
+        onclick="shareMenu()"
+        class="w-full border border-gray-200 hover:bg-gray-50 active:scale-95
+               text-gray-600 font-semibold py-3 px-6 rounded-xl
+               transition-all duration-150 text-sm flex items-center justify-center gap-2"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/>
+        </svg>
+        결과 공유하기
+      </button>
+    </div>
+
+    <!-- 메인 버튼 -->
+    <button
+      id="pickBtn"
+      onclick="pickMenu()"
+      class="w-full bg-violet-600 hover:bg-violet-700 active:scale-95
+             text-white font-black py-5 px-6 rounded-2xl
+             transition-all duration-150 shadow-lg shadow-violet-200
+             text-lg tracking-tight"
+    >
+      🎲 메뉴 뽑기
+    </button>
+
+    <!-- 다시 뽑기 (결과 이후) -->
+    <button
+      id="rePickBtn"
+      onclick="pickMenu()"
+      class="hidden w-full mt-3 border-2 border-violet-200 hover:bg-violet-50 active:scale-95
+             text-violet-600 font-bold py-4 px-6 rounded-2xl
+             transition-all duration-150 text-base"
+    >
+      🔄 다른 메뉴 보기
+    </button>
+
+    <p class="text-center text-gray-300 text-xs mt-8">총 <span id="menuCount"></span>가지 메뉴 중 랜덤 추천</p>
+  </div>
+
+<script>
+  const MENUS = [
+    {
+      name: '김치찌개', emoji: '🍲', category: 'rice',
+      desc: '얼큰하고 깊은 맛의 국민 찌개. 돼지고기와 잘 익은 김치가 어우러진 든든한 한 끼.',
+      price: '8,000~12,000원', cal: '약 450kcal', time: '25분~',
+      tags: [{ label: '얼큰', color: 'bg-red-100 text-red-600' }, { label: '국민음식', color: 'bg-gray-100 text-gray-600' }]
+    },
+    {
+      name: '된장찌개', emoji: '🫕', category: 'rice',
+      desc: '구수하고 깔끔한 전통 찌개. 두부, 호박, 버섯이 들어간 건강한 식사.',
+      price: '7,000~10,000원', cal: '약 300kcal', time: '20분~',
+      tags: [{ label: '구수', color: 'bg-yellow-100 text-yellow-700' }, { label: '건강식', color: 'bg-green-100 text-green-600' }]
+    },
+    {
+      name: '비빔밥', emoji: '🥗', category: 'rice',
+      desc: '형형색색 나물과 고추장이 만나는 비빔밥. 쓱쓱 비벼 한 입 가득!',
+      price: '9,000~13,000원', cal: '약 550kcal', time: '배달/외식',
+      tags: [{ label: '균형식', color: 'bg-green-100 text-green-600' }, { label: '채소듬뿍', color: 'bg-emerald-100 text-emerald-600' }]
+    },
+    {
+      name: '삼겹살', emoji: '🥓', category: 'grill',
+      desc: '불판 위에서 지글지글 익어가는 삼겹살. 상추쌈에 마늘 한 조각, 오늘 회식각!',
+      price: '15,000~20,000원', cal: '약 800kcal', time: '30분~',
+      tags: [{ label: '회식', color: 'bg-orange-100 text-orange-600' }, { label: '고기러버', color: 'bg-red-100 text-red-600' }]
+    },
+    {
+      name: '닭갈비', emoji: '🍗', category: 'grill',
+      desc: '매콤달콤 양념 닭갈비에 치즈 한 스푼. 볶음밥으로 마무리하면 완벽!',
+      price: '12,000~16,000원', cal: '약 700kcal', time: '배달/외식',
+      tags: [{ label: '매콤달콤', color: 'bg-pink-100 text-pink-600' }, { label: '인기메뉴', color: 'bg-violet-100 text-violet-600' }]
+    },
+    {
+      name: '라면', emoji: '🍜', category: 'quick',
+      desc: '끓는 물에 3분이면 완성. 계란 하나 탁 깨서 넣으면 레스토랑 부럽지 않은 한 끼.',
+      price: '1,000~2,000원', cal: '약 500kcal', time: '5분',
+      tags: [{ label: '초간단', color: 'bg-blue-100 text-blue-600' }, { label: '가성비왕', color: 'bg-yellow-100 text-yellow-700' }]
+    },
+    {
+      name: '냉면', emoji: '🍵', category: 'noodle',
+      desc: '시원한 육수에 쫄깃한 면발. 여름엔 물냉면, 겨울엔 비냉으로 계절 불문 명품 메뉴.',
+      price: '10,000~15,000원', cal: '약 450kcal', time: '배달/외식',
+      tags: [{ label: '시원함', color: 'bg-cyan-100 text-cyan-600' }, { label: '청량', color: 'bg-sky-100 text-sky-600' }]
+    },
+    {
+      name: '짜장면', emoji: '🍝', category: 'noodle',
+      desc: '달콤 짭짤한 춘장 소스가 면에 쫙 배어드는 국민 배달 음식. 단무지 필수!',
+      price: '7,000~10,000원', cal: '약 600kcal', time: '배달',
+      tags: [{ label: '배달맛집', color: 'bg-amber-100 text-amber-700' }, { label: '국민음식', color: 'bg-gray-100 text-gray-600' }]
+    },
+    {
+      name: '짬뽕', emoji: '🍲', category: 'noodle',
+      desc: '해산물의 시원함과 얼큰한 국물이 환상적인 조화. 짜장이냐 짬뽕이냐, 오늘은 짬뽕!',
+      price: '8,000~12,000원', cal: '약 520kcal', time: '배달',
+      tags: [{ label: '얼큰', color: 'bg-red-100 text-red-600' }, { label: '해산물', color: 'bg-blue-100 text-blue-600' }]
+    },
+    {
+      name: '순대국밥', emoji: '🥣', category: 'rice',
+      desc: '진한 돼지 사골 육수에 순대와 내장이 가득. 새우젓 살짝 넣어 슥슥.',
+      price: '8,000~11,000원', cal: '약 550kcal', time: '10분~',
+      tags: [{ label: '든든', color: 'bg-brown-100' }, { label: '포장마차감성', color: 'bg-slate-100 text-slate-600' }]
+    },
+    {
+      name: '떡볶이', emoji: '🍢', category: 'quick',
+      desc: '쫀득한 떡에 매콤한 소스가 딱! 어묵, 달걀 추가하면 완전한 분식 세트.',
+      price: '4,000~7,000원', cal: '약 400kcal', time: '배달/포장',
+      tags: [{ label: '분식', color: 'bg-pink-100 text-pink-600' }, { label: '간식', color: 'bg-orange-100 text-orange-600' }]
+    },
+    {
+      name: '국수', emoji: '🍜', category: 'quick',
+      desc: '잔치국수처럼 따뜻하고 심플한 한 끼. 멘치카츠 올리면 더욱 풍성.',
+      price: '5,000~8,000원', cal: '약 380kcal', time: '10분',
+      tags: [{ label: '간단', color: 'bg-blue-100 text-blue-600' }, { label: '담백', color: 'bg-gray-100 text-gray-600' }]
+    },
+    {
+      name: '갈비탕', emoji: '🍖', category: 'rice',
+      desc: '맑고 진한 사골 육수에 갈비살이 부드럽게 익은 고급 한식. 특별한 날에 딱!',
+      price: '13,000~18,000원', cal: '약 650kcal', time: '배달/외식',
+      tags: [{ label: '고급', color: 'bg-amber-100 text-amber-700' }, { label: '보양식', color: 'bg-green-100 text-green-600' }]
+    },
+    {
+      name: '제육볶음', emoji: '🍛', category: 'rice',
+      desc: '매콤하게 볶은 돼지고기에 공깃밥 한 그릇. 가성비 갑의 한식 점심 메뉴.',
+      price: '8,000~11,000원', cal: '약 600kcal', time: '20분~',
+      tags: [{ label: '매콤', color: 'bg-red-100 text-red-600' }, { label: '가성비', color: 'bg-yellow-100 text-yellow-700' }]
+    },
+    {
+      name: '치킨', emoji: '🍗', category: 'grill',
+      desc: '바삭한 후라이드 or 달콤한 양념. 치맥으로 완성하는 완벽한 저녁.',
+      price: '18,000~25,000원', cal: '약 900kcal', time: '배달',
+      tags: [{ label: '야식', color: 'bg-violet-100 text-violet-600' }, { label: '치맥', color: 'bg-yellow-100 text-yellow-700' }]
+    },
+    {
+      name: '순두부찌개', emoji: '🫕', category: 'rice',
+      desc: '부드러운 순두부가 들어간 얼큰한 찌개. 계란 하나 탁 깨 넣으면 완성.',
+      price: '8,000~12,000원', cal: '약 350kcal', time: '20분~',
+      tags: [{ label: '얼큰', color: 'bg-red-100 text-red-600' }, { label: '든든', color: 'bg-gray-100 text-gray-600' }]
+    },
+    {
+      name: '칼국수', emoji: '🍜', category: 'noodle',
+      desc: '손으로 직접 민 넓적한 면에 진한 육수. 바지락 칼국수는 그 자체로 힐링.',
+      price: '9,000~13,000원', cal: '약 480kcal', time: '배달/외식',
+      tags: [{ label: '따뜻', color: 'bg-orange-100 text-orange-600' }, { label: '해장', color: 'bg-green-100 text-green-600' }]
+    },
+    {
+      name: '보쌈', emoji: '🥬', category: 'grill',
+      desc: '부드럽게 삶은 보쌈 고기를 상추에 싸서 한 입. 굴 곁들이면 더욱 최고!',
+      price: '15,000~22,000원', cal: '약 750kcal', time: '배달/외식',
+      tags: [{ label: '술안주', color: 'bg-indigo-100 text-indigo-600' }, { label: '건강', color: 'bg-green-100 text-green-600' }]
+    },
+    {
+      name: '김밥', emoji: '🍱', category: 'quick',
+      desc: '한 줄로 완성되는 간편 식사. 참치김밥, 치즈김밥, 뭘 골라도 맛있는 국민 간식.',
+      price: '3,500~5,000원', cal: '약 350kcal', time: '테이크아웃',
+      tags: [{ label: '간편', color: 'bg-blue-100 text-blue-600' }, { label: '가성비', color: 'bg-yellow-100 text-yellow-700' }]
+    },
+    {
+      name: '삼계탕', emoji: '🍗', category: 'rice',
+      desc: '통닭 속에 찹쌀, 인삼이 가득. 보양식의 정석으로 몸과 마음을 채워주는 메뉴.',
+      price: '16,000~22,000원', cal: '약 700kcal', time: '배달/외식',
+      tags: [{ label: '보양식', color: 'bg-green-100 text-green-600' }, { label: '든든', color: 'bg-gray-100 text-gray-600' }]
+    },
+  ];
+
+  let currentFilter = 'all';
+  let currentMenu = null;
+
+  document.getElementById('menuCount').textContent = MENUS.length;
+
+  function setFilter(filter) {
+    currentFilter = filter;
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      const isActive = btn.dataset.filter === filter;
+      btn.className = `filter-btn tag transition-all duration-150 ${
+        isActive
+          ? 'bg-violet-600 text-white'
+          : 'bg-white border border-gray-200 text-gray-600 hover:border-violet-300'
+      }`;
+    });
+  }
+
+  function getFilteredMenus() {
+    if (currentFilter === 'all') return MENUS;
+    return MENUS.filter(m => m.category === currentFilter);
+  }
+
+  function pickMenu() {
+    const filtered = getFilteredMenus();
+    if (filtered.length === 0) {
+      showToast('해당 카테고리에 메뉴가 없어요', 'error');
+      return;
+    }
+
+    const btn = document.getElementById('pickBtn');
+    btn.textContent = '⏳ 고르는 중...';
+    btn.disabled = true;
+    btn.classList.add('opacity-70');
+
+    document.getElementById('emptyState').classList.add('hidden');
+    document.getElementById('resultCard').classList.add('hidden');
+    document.getElementById('skeleton').classList.remove('hidden');
+
+    // 이전과 다른 메뉴 고르기
+    let picked;
+    do {
+      picked = filtered[Math.floor(Math.random() * filtered.length)];
+    } while (filtered.length > 1 && picked === currentMenu);
+    currentMenu = picked;
+
+    setTimeout(() => {
+      showResult(picked);
+      btn.textContent = '🎲 메뉴 뽑기';
+      btn.disabled = false;
+      btn.classList.remove('opacity-70');
+      document.getElementById('rePickBtn').classList.remove('hidden');
+    }, 900);
+  }
+
+  function showResult(menu) {
+    document.getElementById('skeleton').classList.add('hidden');
+
+    document.getElementById('foodName').textContent = menu.name;
+    document.getElementById('foodEmoji').textContent = menu.emoji;
+    document.getElementById('foodDesc').textContent = menu.desc;
+    document.getElementById('foodPrice').textContent = menu.price;
+    document.getElementById('foodCal').textContent = menu.cal;
+    document.getElementById('foodTime').textContent = menu.time;
+
+    const tagsEl = document.getElementById('foodTags');
+    tagsEl.innerHTML = menu.tags.map(t =>
+      `<span class="tag ${t.color}">${t.label}</span>`
+    ).join('');
+
+    const card = document.getElementById('resultCard');
+    card.classList.remove('hidden', 'animate-in');
+    void card.offsetWidth; // reflow for re-trigger
+    card.classList.add('animate-in');
+  }
+
+  function shareMenu() {
+    if (!currentMenu) return;
+    const text = `오늘의 메뉴: ${currentMenu.emoji} ${currentMenu.name}\n${currentMenu.desc}\n\n💰 ${currentMenu.price} | 🔥 ${currentMenu.cal}\n\n#오늘뭐먹지`;
+
+    if (navigator.share) {
+      navigator.share({ title: `오늘의 메뉴: ${currentMenu.name}`, text });
+    } else {
+      navigator.clipboard.writeText(text).then(() => {
+        showToast('클립보드에 복사됐어요!');
+      });
+    }
+  }
+
+  function showToast(message, type = 'success') {
+    const toast = document.createElement('div');
+    toast.className = `fixed bottom-6 left-1/2 -translate-x-1/2
+      px-5 py-3 rounded-xl text-white text-sm font-semibold shadow-xl z-50
+      transition-all duration-300
+      ${type === 'success' ? 'bg-gray-900' : 'bg-red-500'}`;
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      setTimeout(() => toast.remove(), 300);
+    }, 2200);
+  }
+</script>
+</body>
+</html>
